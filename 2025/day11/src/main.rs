@@ -50,6 +50,10 @@ fn part_1(input: &HashMap<String, Vec<String>>) -> u128 {
 
 // 3706171596504 is too low
 fn part_2(graph: &HashMap<String, Vec<String>>) -> u128 {
+    let inverted = invert_graph(graph);
+    let sorted = sort_graph(&inverted);
+    println!("{:?}", sorted);
+
     // Now going from svr to out
     // Want all paths visiting both dac and fft - but unsure which order
 
@@ -117,6 +121,64 @@ fn bfs(
     *paths_to.get(&end_node).unwrap_or(&0)
 }
 
+fn invert_graph(graph: &HashMap<String, Vec<String>>) -> HashMap<String, Vec<String>> {
+    let mut incoming_edges = HashMap::new();
+    for (outbound, connections) in graph {
+        // Insert the outbound if it's not in the graph already
+        incoming_edges
+            .entry(outbound.clone())
+            .or_insert(Vec::default());
+        for connection in connections {
+            let current_edge_entry = incoming_edges
+                .entry(connection.clone())
+                .or_insert(Vec::default());
+            current_edge_entry.push(outbound.clone());
+        }
+    }
+    incoming_edges
+}
+
+fn sort_graph(backward_graph: &HashMap<String, Vec<String>>) -> Vec<String> {
+    let mut sorted_nodes = Vec::new();
+    // While there are nodes with no incoming edges
+    // add the node
+
+    let mut next_disconnected_nodes = Vec::new();
+
+    let mut found_disconnected_nodes = true;
+
+    while found_disconnected_nodes {
+        for (node, inbound_connections) in backward_graph {
+            if sorted_nodes.contains(node) {
+                continue;
+            }
+
+            let mut all_inbound_in_sorted = true;
+
+            for inbound in inbound_connections {
+                if !sorted_nodes.contains(inbound) {
+                    all_inbound_in_sorted = false;
+                    break;
+                }
+            }
+            if !all_inbound_in_sorted {
+                continue;
+            }
+
+            next_disconnected_nodes.push(node.clone());
+        }
+
+        if !next_disconnected_nodes.is_empty() {
+            found_disconnected_nodes = true;
+            sorted_nodes.append(&mut next_disconnected_nodes);
+        } else {
+            found_disconnected_nodes = false;
+        }
+    }
+
+    sorted_nodes
+}
+
 fn parse_input(input: &str) -> HashMap<String, Vec<String>> {
     let mut nodes = HashMap::new();
     for line in input.lines() {
@@ -153,12 +215,17 @@ mod tests {
     // from https://www.reddit.com/r/adventofcode/comments/1poub2o/2025_day_11_part_2_stuck_on_part_2/
     #[test]
     fn bfs_test() {
-        let input = "aaa: bbb ccc
-ccc: ddd
-ddd: eee
-eee: bbb
-bbb: fff";
+        let input = "a: b c
+c: d
+d: e
+e: b
+b: f";
         let graph = parse_input(input);
-        assert_eq!(bfs("aaa".to_string(), "fff".to_string(), 1, &graph), 2);
+        let inverted = invert_graph(&graph);
+        println!("Inverted: {:?}", inverted);
+        let sorted = sort_graph(&inverted);
+        println!("Sorted: {:?}", sorted);
+
+        assert_eq!(bfs("a".to_string(), "f".to_string(), 1, &graph), 2);
     }
 }
