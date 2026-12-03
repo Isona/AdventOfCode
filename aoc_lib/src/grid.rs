@@ -44,6 +44,15 @@ impl<T> Grid<T> {
     }
 
     #[inline]
+    pub fn try_get(&self, coord: Coordinate) -> Option<&T> {
+        if !self.is_valid_coord(coord) {
+            None
+        } else {
+            Some(self.get(coord))
+        }
+    }
+
+    #[inline]
     pub fn set(&mut self, coord: Coordinate, value: T) {
         self.data[coord.y * self.row_len + coord.x] = value;
     }
@@ -224,7 +233,7 @@ impl<T> Grid<T> {
     ) -> ViewFromIterator<'a, T> {
         ViewFromIterator {
             current_coord: *coord,
-            grid: &self,
+            grid: self,
             direction,
         }
     }
@@ -266,7 +275,7 @@ where
             if i != 0 && i % self.row_len == 0 {
                 output.push('\n');
             }
-            _ = write!(output, "{:?}", &self.data[i]);
+            _ = write!(output, "{:?}", self.data[i]);
             //output.push_str(&self.data[i]);
         }
 
