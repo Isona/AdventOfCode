@@ -22,13 +22,10 @@ fn part_1(input: &HashMap<String, Vec<String>>) -> u128 {
     bfs("you".to_string(), "out".to_string(), 1, input)
 }
 
-// 3706171596504 is too low
 fn part_2(graph: &HashMap<String, Vec<String>>) -> u128 {
-    let inverted = invert_graph(graph);
-    let sorted = sort_graph(&inverted);
+    let sorted = sort_graph(graph);
 
-    let paths_from_dac_to_fft = get_paths(&sorted, graph, "dac", "fft");
-    //dbg!(paths_from_dac_to_fft);
+    let paths_from_dac_to_fft = get_path_count(&sorted, graph, "dac", "fft");
 
     let (first_leg_goal, second_leg_goal, second_leg_total) = if paths_from_dac_to_fft != 0 {
         ("dac".to_string(), "fft".to_string(), paths_from_dac_to_fft)
@@ -36,43 +33,49 @@ fn part_2(graph: &HashMap<String, Vec<String>>) -> u128 {
         (
             "fft".to_string(),
             "dac".to_string(),
-            get_paths(&sorted, graph, "fft", "dac"),
+            get_path_count(&sorted, graph, "fft", "dac"),
         )
     };
 
-    let first_leg_total = get_paths(&sorted, graph, "svr", &first_leg_goal);
-    let final_leg_total = get_paths(&sorted, graph, &second_leg_goal, "out");
+    let first_leg_total = get_path_count(&sorted, graph, "svr", &first_leg_goal);
+    let final_leg_total = get_path_count(&sorted, graph, &second_leg_goal, "out");
     first_leg_total * second_leg_total * final_leg_total
 }
 
-fn get_paths(
+fn get_path_count(
     sorted_nodes: &[String],
     forward_graph: &HashMap<String, Vec<String>>,
     start: &str,
     goal: &str,
 ) -> u128 {
-    let mut path_count = HashMap::from([(goal.to_string(), 1)]);
+    let goal_string = goal.to_string();
+    let mut path_count = HashMap::from([(&goal_string, 1)]);
 
     let start_index = sorted_nodes.iter().position(|x| x == start).unwrap();
     let goal_index = sorted_nodes.iter().position(|x| x == goal).unwrap();
 
+    // If the start appears after the goal in the sorted list, there are no paths between them
     if goal_index < start_index {
         return 0;
     }
 
+    // Loop from the goal to the start in the sorted list
+    // The number of paths to the goal is the sum of the outbound edges from that node
     for current_node in sorted_nodes[start_index..goal_index].iter().rev() {
         let paths_to_current = forward_graph
             .get(current_node)
             .unwrap()
             .iter()
-            .map(|next_node| path_count.get(next_node).unwrap_or(&0))
+            .map(|next_node| path_count.get(&next_node).unwrap_or(&0))
             .sum();
-        path_count.insert(current_node.clone(), paths_to_current);
+        path_count.insert(current_node, paths_to_current);
     }
 
-    *path_count.get(start).unwrap()
+    // The final number of paths from start to goal is the value of the start node
+    *path_count.get(&start.to_string()).unwrap()
 }
 
+// Works for part 1 but fails on pathological cases for part 2
 fn bfs(
     start_node: String,
     end_node: String,
@@ -108,32 +111,29 @@ fn bfs(
     *paths_to.get(&end_node).unwrap_or(&0)
 }
 
-fn invert_graph(graph: &HashMap<String, Vec<String>>) -> HashMap<String, Vec<String>> {
+fn sort_graph(graph: &HashMap<String, Vec<String>>) -> Vec<String> {
+    // Generate inverted graph
     let mut incoming_edges = HashMap::new();
     for (outbound, connections) in graph {
         // Insert the outbound if it's not in the graph already
-        incoming_edges
-            .entry(outbound.clone())
-            .or_insert(Vec::default());
+        incoming_edges.entry(outbound).or_insert(Vec::default());
         for connection in connections {
-            let current_edge_entry = incoming_edges
-                .entry(connection.clone())
-                .or_insert(Vec::default());
-            current_edge_entry.push(outbound.clone());
+            let current_edge_entry = incoming_edges.entry(connection).or_insert(Vec::default());
+            current_edge_entry.push(outbound);
         }
     }
-    incoming_edges
-}
 
-fn sort_graph(backward_graph: &HashMap<String, Vec<String>>) -> Vec<String> {
-    let mut sorted_nodes = Vec::new();
-
+    // Sort the graph
+    let mut sorted_nodes: Vec<String> = Vec::new();
     let mut next_disconnected_nodes = Vec::new();
-
     let mut found_disconnected_nodes = true;
 
+    // Kahn's algorithm
+    // Find nodes with no incoming edges outside of the ones in the sorted elements list
+    // Add them to the list of sorted elements
+    // Loop again if we found nodes with incoming edges not from nodes in the sorted list
     while found_disconnected_nodes {
-        for (node, inbound_connections) in backward_graph {
+        for (node, inbound_connections) in incoming_edges.iter() {
             if sorted_nodes.contains(node) {
                 continue;
             }
@@ -150,7 +150,7 @@ fn sort_graph(backward_graph: &HashMap<String, Vec<String>>) -> Vec<String> {
                 continue;
             }
 
-            next_disconnected_nodes.push(node.clone());
+            next_disconnected_nodes.push(node.to_string());
         }
 
         if !next_disconnected_nodes.is_empty() {
@@ -206,11 +206,9 @@ d: e
 e: b
 b: f";
         let graph = parse_input(input);
-        let inverted = invert_graph(&graph);
-        println!("Inverted: {:?}", inverted);
-        let sorted = sort_graph(&inverted);
+        let sorted = sort_graph(&graph);
         println!("Sorted: {:?}", sorted);
 
-        assert_eq!(get_paths(&sorted, &graph, "a", "f"), 2)
+        assert_eq!(get_path_count(&sorted, &graph, "a", "f"), 2)
     }
 }
