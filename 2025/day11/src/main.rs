@@ -20,46 +20,15 @@ fn main() {
 
 fn part_1(input: &HashMap<String, Vec<String>>) -> u128 {
     bfs("you".to_string(), "out".to_string(), 1, input)
-    // let mut visited = HashSet::new();
-    // visited.insert("you".to_string());
-    // let mut paths_to = HashMap::new();
-    // paths_to.insert("you".to_string(), 1);
-    // let mut queue = VecDeque::new();
-    // queue.push_back("you".to_string());
-    // while let Some(current_node) = queue.pop_front() {
-    //     let Some(neighbours) = input.get(&current_node) else {
-    //         continue;
-    //     };
-    //     let paths_to_current = *paths_to.get(&current_node).unwrap();
-
-    //     for neighbour in neighbours {
-    //         if !visited.contains(neighbour) {
-    //             queue.push_back(neighbour.to_string());
-    //             visited.insert(neighbour.clone());
-    //         }
-
-    //         paths_to
-    //             .entry(neighbour.clone())
-    //             .and_modify(|x| *x += paths_to_current)
-    //             .or_insert(paths_to_current);
-    //     }
-    // }
-
-    // *paths_to.get("out").unwrap()
 }
 
 // 3706171596504 is too low
 fn part_2(graph: &HashMap<String, Vec<String>>) -> u128 {
     let inverted = invert_graph(graph);
     let sorted = sort_graph(&inverted);
-    println!("{:?}", sorted);
 
-    // Now going from svr to out
-    // Want all paths visiting both dac and fft - but unsure which order
-
-    // First find if dac can be reached from fft or if it's the other way
-    let paths_from_dac_to_fft = bfs("dac".to_string(), "fft".to_string(), 1, graph);
-    dbg!(paths_from_dac_to_fft);
+    let paths_from_dac_to_fft = get_paths(&sorted, graph, "dac", "fft");
+    //dbg!(paths_from_dac_to_fft);
 
     let (first_leg_goal, second_leg_goal, second_leg_total) = if paths_from_dac_to_fft != 0 {
         ("dac".to_string(), "fft".to_string(), paths_from_dac_to_fft)
@@ -67,19 +36,41 @@ fn part_2(graph: &HashMap<String, Vec<String>>) -> u128 {
         (
             "fft".to_string(),
             "dac".to_string(),
-            bfs("fft".to_string(), "dac".to_string(), 1, graph),
+            get_paths(&sorted, graph, "fft", "dac"),
         )
     };
 
-    let first_leg_total = bfs("svr".to_string(), first_leg_goal.clone(), 1, graph);
-    let second_leg_total = bfs(
-        first_leg_goal,
-        second_leg_goal.clone(),
-        first_leg_total,
-        graph,
-    );
+    let first_leg_total = get_paths(&sorted, graph, "svr", &first_leg_goal);
+    let final_leg_total = get_paths(&sorted, graph, &second_leg_goal, "out");
+    first_leg_total * second_leg_total * final_leg_total
+}
 
-    bfs(second_leg_goal, "out".to_string(), second_leg_total, graph)
+fn get_paths(
+    sorted_nodes: &[String],
+    forward_graph: &HashMap<String, Vec<String>>,
+    start: &str,
+    goal: &str,
+) -> u128 {
+    let mut path_count = HashMap::from([(goal.to_string(), 1)]);
+
+    let start_index = sorted_nodes.iter().position(|x| x == start).unwrap();
+    let goal_index = sorted_nodes.iter().position(|x| x == goal).unwrap();
+
+    if goal_index < start_index {
+        return 0;
+    }
+
+    for current_node in sorted_nodes[start_index..goal_index].iter().rev() {
+        let paths_to_current = forward_graph
+            .get(current_node)
+            .unwrap()
+            .iter()
+            .map(|next_node| path_count.get(next_node).unwrap_or(&0))
+            .sum();
+        path_count.insert(current_node.clone(), paths_to_current);
+    }
+
+    *path_count.get(start).unwrap()
 }
 
 fn bfs(
@@ -96,10 +87,6 @@ fn bfs(
     queue.push_back(start_node.to_string());
 
     while let Some(current_node) = queue.pop_front() {
-        // if current_node == end_node {
-        //     break;
-        // }
-        //let neighbours = graph.get(&current_node).unwrap();
         let Some(neighbours) = graph.get(&current_node) else {
             continue;
         };
@@ -140,8 +127,6 @@ fn invert_graph(graph: &HashMap<String, Vec<String>>) -> HashMap<String, Vec<Str
 
 fn sort_graph(backward_graph: &HashMap<String, Vec<String>>) -> Vec<String> {
     let mut sorted_nodes = Vec::new();
-    // While there are nodes with no incoming edges
-    // add the node
 
     let mut next_disconnected_nodes = Vec::new();
 
@@ -226,6 +211,6 @@ b: f";
         let sorted = sort_graph(&inverted);
         println!("Sorted: {:?}", sorted);
 
-        assert_eq!(bfs("a".to_string(), "f".to_string(), 1, &graph), 2);
+        assert_eq!(get_paths(&sorted, &graph, "a", "f"), 2)
     }
 }
